@@ -351,17 +351,17 @@ table.ke-t td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-
 
   <div class="ke-2col">
     <div class="ke-block"><div class="ke-block-top"></div>
-      <div class="ke-bh"><span class="ke-bt">Distribución de usuarios por fuente</span></div>
+      <div class="ke-bh"><span class="ke-bt">Distribución de sesiones por fuente</span></div>
       <div style="display:flex;gap:22px;align-items:center;padding:14px 6px;">
         <div class="donut-wrap" style="width:250px;height:250px;flex:none;">
           <canvas id="cUsers"></canvas>
-          <div class="donut-center"><div id="users-total" class="ke-kv" style="font-size:24px;">—</div><div style="font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ke-muted);">usuarios</div><div id="users-delta" class="ke-ks" style="margin-top:4px;"></div></div>
+          <div class="donut-center"><div id="users-total" class="ke-kv" style="font-size:24px;">—</div><div style="font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ke-muted);">sesiones</div><div id="users-delta" class="ke-ks" style="margin-top:4px;"></div></div>
         </div>
         <div id="users-legend" style="flex:1;min-width:0;padding:0 22px 0 2px;"></div>
       </div>
     </div>
     <div class="ke-block"><div class="ke-block-top"></div>
-      <div class="ke-bh"><span class="ke-bt">Evolución diaria de usuarios</span></div>
+      <div class="ke-bh"><span class="ke-bt">Evolución diaria de sesiones</span></div>
       <div class="ke-bbody"><div class="ke-chartbox users"><canvas id="cUsersDia"></canvas></div></div>
     </div>
   </div>
@@ -731,16 +731,19 @@ function render(c,p,D){
   for(let i=0;i<N;i++){const d=addDays(state.from,i);lab.push(d.getDate()+'/'+(d.getMonth()+1));fdata.push(fac[iso(d)]||0);}
   mkLine('cFactDia',lab,[{label:'Facturación',data:fdata,borderColor:ORANGE,backgroundColor:'rgba(255,112,10,.12)',fill:true,tension:.3,pointRadius:N>45?0:3,pointBackgroundColor:ORANGE,borderWidth:2}],false);
 
-  const ch={}; D.ga4cur.forEach(x=>{const k=(x.source_medium||'(n/d)').trim();ch[k]=(ch[k]||0)+(+x.total_users||0);});
+  /* Donut y evolucion diaria miden SESIONES, no usuarios: los usuarios de GA4 no se pueden
+     sumar por dia ni por fuente (una persona que vuelve se cuenta varias veces), y las sesiones
+     son la unidad de la tasa de conversion (ordenes / sesiones). Mismo criterio que Oxford. */
+  const ch={}; D.ga4cur.forEach(x=>{const k=(x.source_medium||'(n/d)').trim();ch[k]=(ch[k]||0)+(+x.sessions||0);});
   let arr=Object.entries(ch).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v);
   const top=arr.slice(0,7); const otros=arr.slice(7).reduce((s,x)=>s+x.v,0); if(otros>0) top.push({k:'Otros',v:otros});
-  setTxt('users-total',fmtInt(c.users)); setHTML('users-delta',deltaHTML(c.users,p.users,false));
+  setTxt('users-total',fmtInt(c.sesiones)); setHTML('users-delta',deltaHTML(c.sesiones,p.sesiones,false));
   mkDonut('cUsers',top.map(x=>x.k),top.map(x=>x.v));
-  setHTML('users-legend',top.map((x,i)=>'<div class="legend-tr"><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span>'+x.k+'<span class="pct">'+(c.users?(x.v/c.users*100):0).toFixed(1).replace('.',',')+'%</span></div>').join(''));
+  setHTML('users-legend',top.map((x,i)=>'<div class="legend-tr"><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span>'+x.k+'<span class="pct">'+(c.sesiones?(x.v/c.sesiones*100):0).toFixed(1).replace('.',',')+'%</span></div>').join(''));
 
   const cu={},pu={};
-  D.ga4cur.forEach(x=>{cu[x.date]=(cu[x.date]||0)+(+x.total_users||0);});
-  D.ga4prev.forEach(x=>{pu[x.date]=(pu[x.date]||0)+(+x.total_users||0);});
+  D.ga4cur.forEach(x=>{cu[x.date]=(cu[x.date]||0)+(+x.sessions||0);});
+  D.ga4prev.forEach(x=>{pu[x.date]=(pu[x.date]||0)+(+x.sessions||0);});
   const cur2=[],prev2=[];
   for(let i=0;i<N;i++){cur2.push(cu[iso(addDays(state.from,i))]||0);prev2.push(pu[iso(addDays(D.pFrom,i))]||0);}
   mkLine('cUsersDia',lab,[
